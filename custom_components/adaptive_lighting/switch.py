@@ -129,6 +129,8 @@ from .const import (
     CONF_BRIGHTNESS_MODE,
     CONF_BRIGHTNESS_MODE_TIME_DARK,
     CONF_BRIGHTNESS_MODE_TIME_LIGHT,
+    CONF_BRIGHTNESS_SUNRISE_TIME,
+    CONF_BRIGHTNESS_SUNSET_TIME,
     CONF_COLOR_TEMP_MODE,
     CONF_COLOR_TEMP_MODE_TIME_DARK,
     CONF_COLOR_TEMP_MODE_TIME_LIGHT,
@@ -1187,6 +1189,8 @@ class AdaptiveSwitch(SwitchEntity, RestoreEntity):
             timezone=zoneinfo.ZoneInfo(self.hass.config.time_zone),
             intensity=self._intensity,
             intensity_floor=data[CONF_INTENSITY_FLOOR],
+            brightness_sunrise_time=data[CONF_BRIGHTNESS_SUNRISE_TIME],
+            brightness_sunset_time=data[CONF_BRIGHTNESS_SUNSET_TIME],
         )
         _LOGGER.debug(
             "%s: Set switch settings for lights '%s'. now using data: '%s'",
