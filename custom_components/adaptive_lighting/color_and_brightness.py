@@ -370,9 +370,11 @@ class SunLightSettings:
     # What the dial's 0% end is. See `intensity_floor_is_sleep`.
     intensity_floor: Literal["sleep", "minimum"] = "sleep"
     use_xy_for_color_temp: bool = False
-    # Optional fixed sun times used only for the brightness curve.
-    brightness_sunrise_time: datetime.time | None = None
-    brightness_sunset_time: datetime.time | None = None
+    # Optional sunrise/sunset clamps used only for the brightness curve.
+    brightness_min_sunrise_time: datetime.time | None = None
+    brightness_max_sunrise_time: datetime.time | None = None
+    brightness_min_sunset_time: datetime.time | None = None
+    brightness_max_sunset_time: datetime.time | None = None
 
     @cached_property
     def sun(self) -> SunEvents:
@@ -395,32 +397,44 @@ class SunLightSettings:
     def brightness_sun(self) -> SunEvents:
         """Return the SunEvents object used for the brightness curve.
 
-        Identical to `sun` unless `brightness_sunrise_time` and/or
-        `brightness_sunset_time` are set. A set brightness time replaces that
-        event's time, offset, and min/max clamps, so brightness can follow the
-        same schedule every day while color keeps following the sun.
+        Identical to `sun` unless brightness-only clamps are set. When any
+        `brightness_min/max_sunrise_time` is set, both sunrise clamps for
+        brightness come from the brightness options (an unset one means no
+        clamp); same for sunset. Times and offsets stay shared with color.
         """
-        if self.brightness_sunrise_time is None and self.brightness_sunset_time is None:
+        sunrise_own = (
+            self.brightness_min_sunrise_time is not None
+            or self.brightness_max_sunrise_time is not None
+        )
+        sunset_own = (
+            self.brightness_min_sunset_time is not None
+            or self.brightness_max_sunset_time is not None
+        )
+        if not sunrise_own and not sunset_own:
             return self.sun
-        fixed_sunrise = self.brightness_sunrise_time is not None
-        fixed_sunset = self.brightness_sunset_time is not None
         return SunEvents(
             name=self.name,
             astral_observer=self.astral_observer,
-            sunrise_time=(
-                self.brightness_sunrise_time if fixed_sunrise else self.sunrise_time
+            sunrise_time=self.sunrise_time,
+            sunrise_offset=self.sunrise_offset,
+            min_sunrise_time=(
+                self.brightness_min_sunrise_time
+                if sunrise_own
+                else self.min_sunrise_time
             ),
-            sunrise_offset=(
-                datetime.timedelta() if fixed_sunrise else self.sunrise_offset
+            max_sunrise_time=(
+                self.brightness_max_sunrise_time
+                if sunrise_own
+                else self.max_sunrise_time
             ),
-            min_sunrise_time=None if fixed_sunrise else self.min_sunrise_time,
-            max_sunrise_time=None if fixed_sunrise else self.max_sunrise_time,
-            sunset_time=(
-                self.brightness_sunset_time if fixed_sunset else self.sunset_time
+            sunset_time=self.sunset_time,
+            sunset_offset=self.sunset_offset,
+            min_sunset_time=(
+                self.brightness_min_sunset_time if sunset_own else self.min_sunset_time
             ),
-            sunset_offset=datetime.timedelta() if fixed_sunset else self.sunset_offset,
-            min_sunset_time=None if fixed_sunset else self.min_sunset_time,
-            max_sunset_time=None if fixed_sunset else self.max_sunset_time,
+            max_sunset_time=(
+                self.brightness_max_sunset_time if sunset_own else self.max_sunset_time
+            ),
             timezone=self.timezone,
         )
 
