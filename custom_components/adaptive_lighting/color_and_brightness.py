@@ -370,6 +370,9 @@ class SunLightSettings:
     # What the dial's 0% end is. See `intensity_floor_is_sleep`.
     intensity_floor: Literal["sleep", "minimum"] = "sleep"
     use_xy_for_color_temp: bool = False
+    # Optional fixed sun times used only for the brightness curve.
+    brightness_sunrise_time: datetime.time | None = None
+    brightness_sunset_time: datetime.time | None = None
 
     @cached_property
     def sun(self) -> SunEvents:
@@ -388,9 +391,42 @@ class SunLightSettings:
             timezone=self.timezone,
         )
 
+    @cached_property
+    def brightness_sun(self) -> SunEvents:
+        """Return the SunEvents object used for the brightness curve.
+
+        Identical to `sun` unless `brightness_sunrise_time` and/or
+        `brightness_sunset_time` are set. A set brightness time replaces that
+        event's time, offset, and min/max clamps, so brightness can follow the
+        same schedule every day while color keeps following the sun.
+        """
+        if self.brightness_sunrise_time is None and self.brightness_sunset_time is None:
+            return self.sun
+        fixed_sunrise = self.brightness_sunrise_time is not None
+        fixed_sunset = self.brightness_sunset_time is not None
+        return SunEvents(
+            name=self.name,
+            astral_observer=self.astral_observer,
+            sunrise_time=(
+                self.brightness_sunrise_time if fixed_sunrise else self.sunrise_time
+            ),
+            sunrise_offset=(
+                datetime.timedelta() if fixed_sunrise else self.sunrise_offset
+            ),
+            min_sunrise_time=None if fixed_sunrise else self.min_sunrise_time,
+            max_sunrise_time=None if fixed_sunrise else self.max_sunrise_time,
+            sunset_time=(
+                self.brightness_sunset_time if fixed_sunset else self.sunset_time
+            ),
+            sunset_offset=datetime.timedelta() if fixed_sunset else self.sunset_offset,
+            min_sunset_time=None if fixed_sunset else self.min_sunset_time,
+            max_sunset_time=None if fixed_sunset else self.max_sunset_time,
+            timezone=self.timezone,
+        )
+
     def _brightness_pct_default(self, dt: datetime.datetime) -> float:
         """Calculate the brightness percentage using the default method."""
-        sun_position = self.sun.sun_position(dt)
+        sun_position = self.brightness_sun.sun_position(dt)
         if sun_position > 0:
             return self.max_brightness
         delta_brightness = self.max_brightness - self.min_brightness
@@ -482,7 +518,7 @@ class SunLightSettings:
         if self.brightness_mode == "default":
             return self._brightness_pct_default(dt)
         if self.brightness_mode in ("linear", "tanh"):
-            event, ts_event = self.sun.closest_event(dt)
+            event, ts_event = self.brightness_sun.closest_event(dt)
             return self._sun_event_ramp(
                 event,
                 dt.timestamp() - ts_event,

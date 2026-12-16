@@ -247,6 +247,18 @@ change_switch_settings:
       required: false
       selector:
         time: null
+    brightness_sunrise_time:
+      description: Set a fixed sunrise time (HH:MM:SS) used only for the brightness curve, so brightness follows the same schedule every day while color keeps following the (adjusted) sun. Overrides `sunrise_time`, `sunrise_offset`, and `min/max_sunrise_time` for brightness only. ☀️
+      example: ''
+      required: false
+      selector:
+        time: null
+    brightness_sunset_time:
+      description: Set a fixed sunset time (HH:MM:SS) used only for the brightness curve, so brightness follows the same schedule every day while color keeps following the (adjusted) sun. Overrides `sunset_time`, `sunset_offset`, and `min/max_sunset_time` for brightness only. 🌙
+      example: ''
+      required: false
+      selector:
+        time: null
     max_sunrise_time:
       description: Set the latest virtual sunrise time (HH:MM:SS), allowing for earlier sunrises. 🌅
       example: ''

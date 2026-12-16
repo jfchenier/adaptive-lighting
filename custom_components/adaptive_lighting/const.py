@@ -214,6 +214,22 @@ DOCS[CONF_MAX_SUNSET_TIME] = (
     "Set the latest virtual sunset time (HH:MM:SS), allowing for earlier sunsets. 🌇"
 )
 
+CONF_BRIGHTNESS_SUNRISE_TIME = "brightness_sunrise_time"
+DOCS[CONF_BRIGHTNESS_SUNRISE_TIME] = (
+    "Set a fixed sunrise time (HH:MM:SS) used only for the brightness curve, so"
+    " brightness follows the same schedule every day while color keeps following"
+    " the (adjusted) sun. Overrides `sunrise_time`, `sunrise_offset`, and"
+    " `min/max_sunrise_time` for brightness only. ☀️"
+)
+
+CONF_BRIGHTNESS_SUNSET_TIME = "brightness_sunset_time"
+DOCS[CONF_BRIGHTNESS_SUNSET_TIME] = (
+    "Set a fixed sunset time (HH:MM:SS) used only for the brightness curve, so"
+    " brightness follows the same schedule every day while color keeps following"
+    " the (adjusted) sun. Overrides `sunset_time`, `sunset_offset`, and"
+    " `min/max_sunset_time` for brightness only. 🌙"
+)
+
 CONF_BRIGHTNESS_MODE, DEFAULT_BRIGHTNESS_MODE = "brightness_mode", "default"
 DOCS[CONF_BRIGHTNESS_MODE] = (
     "Brightness mode to use. Possible values are `default`, `linear`, and `tanh` "
@@ -486,6 +502,8 @@ VALIDATION_TUPLES: list[tuple[str, Any, Any]] = [
     (CONF_MIN_SUNSET_TIME, NONE_STR, str),
     (CONF_MAX_SUNSET_TIME, NONE_STR, str),
     (CONF_SUNSET_OFFSET, DEFAULT_SUNSET_OFFSET, int),
+    (CONF_BRIGHTNESS_SUNRISE_TIME, NONE_STR, str),
+    (CONF_BRIGHTNESS_SUNSET_TIME, NONE_STR, str),
     (
         CONF_BRIGHTNESS_MODE,
         DEFAULT_BRIGHTNESS_MODE,
@@ -591,6 +609,8 @@ EXTRA_VALIDATION: dict[str, tuple[Any, Any]] = {
     CONF_SUNSET_TIME: (cv.time, str),
     CONF_MIN_SUNSET_TIME: (cv.time, str),
     CONF_MAX_SUNSET_TIME: (cv.time, str),
+    CONF_BRIGHTNESS_SUNRISE_TIME: (cv.time, str),
+    CONF_BRIGHTNESS_SUNSET_TIME: (cv.time, str),
     CONF_BRIGHTNESS_MODE_TIME_LIGHT: (cv.time_period, timedelta_as_int),
     CONF_BRIGHTNESS_MODE_TIME_DARK: (cv.time_period, timedelta_as_int),
     CONF_COLOR_TEMP_MODE_TIME_LIGHT: (cv.positive_time_period, timedelta_as_int),
