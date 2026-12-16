@@ -1076,8 +1076,9 @@ def test_overlapping_color_ramps_join_on_asymmetric_polar_days(mode, date):
     assert not after["force_rgb_color"]
 
 
+
 def _decoupled_settings(brightness_mode, **kwargs):
-    """Natural sun for color, fixed 07:00/20:00 schedule for brightness."""
+    """Natural sun for color, brightness sun pinned to 07:00 / 20:00 by clamps."""
     location = Location(LocationInfo("n", "r", "UTC", 52.0, 4.9))
     defaults = {
         "name": "test",
@@ -1100,8 +1101,10 @@ def _decoupled_settings(brightness_mode, **kwargs):
         "brightness_mode": brightness_mode,
         "brightness_mode_time_dark": dt.timedelta(hours=2),
         "brightness_mode_time_light": dt.timedelta(minutes=30),
-        "brightness_sunrise_time": dt.time(7),
-        "brightness_sunset_time": dt.time(20),
+        "brightness_min_sunrise_time": dt.time(7),
+        "brightness_max_sunrise_time": dt.time(7),
+        "brightness_min_sunset_time": dt.time(20),
+        "brightness_max_sunset_time": dt.time(20),
         "timezone": dt.UTC,
     }
     return SunLightSettings(**{**defaults, **kwargs})
@@ -1110,14 +1113,16 @@ def _decoupled_settings(brightness_mode, **kwargs):
 def test_brightness_sun_defaults_to_shared_sun():
     settings = _decoupled_settings(
         "tanh",
-        brightness_sunrise_time=None,
-        brightness_sunset_time=None,
+        brightness_min_sunrise_time=None,
+        brightness_max_sunrise_time=None,
+        brightness_min_sunset_time=None,
+        brightness_max_sunset_time=None,
     )
     assert settings.brightness_sun is settings.sun
 
 
 @pytest.mark.parametrize("mode", ["default", "linear", "tanh"])
-def test_fixed_brightness_times_give_same_brightness_all_year(mode):
+def test_brightness_clamps_give_same_evening_brightness_all_year(mode):
     settings = _decoupled_settings(mode)
     winter = dt.datetime(2022, 12, 21, 18, 30, tzinfo=dt.UTC)
     summer = dt.datetime(2022, 6, 21, 18, 30, tzinfo=dt.UTC)
@@ -1130,13 +1135,13 @@ def test_fixed_brightness_times_give_same_brightness_all_year(mode):
     assert settings.brightness_pct(late_winter, is_sleep=False) == pytest.approx(
         settings.brightness_pct(late_summer, is_sleep=False),
     )
-    # Before the fixed brightness sunset ramp, brightness is still (near) its
+    # Before the clamped brightness sunset ramp, brightness is still (near) its
     # max even though the real winter sun set hours earlier.
     assert settings.brightness_pct(winter, is_sleep=False) > 95
     assert settings.brightness_pct(late_winter, is_sleep=False) < 100
 
 
-def test_fixed_brightness_times_keep_color_on_the_natural_sun():
+def test_brightness_clamps_keep_color_on_the_natural_sun():
     settings = _decoupled_settings("tanh")
     winter = settings.brightness_and_color(
         dt.datetime(2022, 12, 21, 18, 30, tzinfo=dt.UTC),
@@ -1154,19 +1159,47 @@ def test_fixed_brightness_times_keep_color_on_the_natural_sun():
     assert summer["color_temp_kelvin"] > winter["color_temp_kelvin"]
 
 
-def test_fixed_brightness_time_ignores_offset_and_clamps_for_that_event_only():
+def test_brightness_clamps_only_bound_the_real_sun_time():
     settings = _decoupled_settings(
         "tanh",
-        brightness_sunrise_time=None,
-        sunrise_offset=dt.timedelta(minutes=-30),
-        sunset_offset=dt.timedelta(hours=1),
-        min_sunset_time=dt.time(18),
-        max_sunset_time=dt.time(19),
+        brightness_min_sunset_time=dt.time(19),
+        brightness_max_sunset_time=dt.time(21),
+    )
+    winter = dt.date(2022, 12, 21)
+    summer = dt.date(2022, 6, 21)
+    # Winter: the real sunset (~15:30 UTC) is raised to the earliest time.
+    assert settings.brightness_sun.sunset(winter) == dt.datetime(
+        2022, 12, 21, 19, tzinfo=dt.UTC
+    )
+    # Summer: the real sunset is inside the window, so it is used as-is.
+    assert settings.brightness_sun.sunset(summer) == settings.sun.sunset(summer)
+    assert (
+        dt.datetime(2022, 6, 21, 19, tzinfo=dt.UTC)
+        <= settings.brightness_sun.sunset(summer)
+        <= dt.datetime(2022, 6, 21, 21, tzinfo=dt.UTC)
+    )
+
+
+def test_brightness_clamps_replace_shared_clamps_per_event():
+    settings = _decoupled_settings(
+        "tanh",
+        brightness_min_sunrise_time=None,
+        brightness_max_sunrise_time=None,
+        brightness_max_sunset_time=None,
+        min_sunrise_time=dt.time(5),
+        max_sunrise_time=dt.time(6),
+        min_sunset_time=dt.time(17),
+        max_sunset_time=dt.time(18),
+        sunset_offset=dt.timedelta(minutes=30),
     )
     date = dt.date(2022, 12, 21)
-    brightness_sunset = settings.brightness_sun.sunset(date)
-    assert brightness_sunset == dt.datetime(2022, 12, 21, 20, tzinfo=dt.UTC)
-    # The shared (color) sunset still uses its offset and clamps.
-    assert settings.sun.sunset(date) == dt.datetime(2022, 12, 21, 18, tzinfo=dt.UTC)
-    # Sunrise has no brightness override, so it keeps the shared settings.
+    # Sunset: brightness has its own clamp (min 20:00, no max), so the shared
+    # 17:00-18:00 window does not apply to brightness.
+    assert settings.brightness_sun.sunset(date) == dt.datetime(
+        2022, 12, 21, 20, tzinfo=dt.UTC
+    )
+    # Color keeps the shared window: the offset real sunset (~16:00) is raised
+    # to the shared earliest sunset.
+    assert settings.sun.sunset(date) == dt.datetime(2022, 12, 21, 17, tzinfo=dt.UTC)
+    # Sunrise: no brightness clamps, so brightness uses the shared ones.
     assert settings.brightness_sun.sunrise(date) == settings.sun.sunrise(date)
